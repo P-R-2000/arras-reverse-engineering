@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Arras Packet Hook
 // @namespace    http://tampermonkey.net/
-// @version      1.2
+// @version      1.3
 // @description  Allows hooking of arras.io packets
 // @author       pr2000
 // @match        https://arras.io/
@@ -347,13 +347,27 @@ class ArrasProtocol {
 }
 
 function serializeColor(color) {
-    if (typeof color === "string") {
-        return 1 << 24 | parseInt(color.slice(1), 16);
+    switch (typeof color) {
+        case "object":
+            return 1 << 25 | (color.type === "flash") << 24 | (Math.floor(color.ratio * 0xff) & 0xff) << 16 | (color.color2 & 0xff) << 8 | (color.color1 & 0xff);
+        case "string":
+            return 1 << 24 | parseInt(color.slice(1), 16) & 0xffffff;
+        case "number":
+            return color;
+        default:
+            throw `unknown color: ${color}`;
     }
-    return color;
 }
 
 function deserializeColor(color) {
+    if (color & 1 << 25) {
+        return {
+            type: color & 1 << 24 ? "flash" : "blend",
+            ratio: (color >> 16 & 0xff) / 0xff,
+            color1: color & 0xff,
+            color2: color >> 8 & 0xff
+        };
+    }
     if (color & 1 << 24) {
         return `#${(color ^ 1 << 24).toString(16).padStart(6, "0")}`;
     }
@@ -492,11 +506,11 @@ const clientPackets = {
     },
     t: {
         serialize({ action }) {
-            return ["t", ["autofire", "autospin", "override", "reverseTank", "reverseMouse"].indexOf(action)];
+            return ["t", ["autofire", "autospin", "override", "reverse", "hold"].indexOf(action)];
         },
         deserialize(packet) {
             return {
-                action: ["autofire", "autospin", "override", "reverseTank", "reverseMouse"][packet[0]]
+                action: ["autofire", "autospin", "override", "reverse", "hold"][packet[0]]
             };
         }
     },
