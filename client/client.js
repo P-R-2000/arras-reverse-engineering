@@ -1531,6 +1531,7 @@ module.exports = class ArrasClient extends EventEmitter {
             if (this.options.trackingData) {
                 this.send("T", { data: this.options.trackingData });
             }
+            this.send("p");
         }, { once: true });
 
         this.ws.addEventListener("close", e => this.emit("close", e));
@@ -1560,7 +1561,6 @@ module.exports = class ArrasClient extends EventEmitter {
         switch (packetType) {
             case "w":
                 if (this.options.spawn) this.spawn();
-                this.send("p");
                 break;
             case "p":
                 this.send("p");
